@@ -1,0 +1,82 @@
+# Reasonix configuration.
+# Resolution order: flag > ./reasonix.toml > ~/AppData/Roaming/reasonix/config.toml > built-in defaults.
+# Fields marked user/global only are not overridden by ./reasonix.toml.
+# Secrets come from the environment via api_key_env; never put keys here.
+
+config_version = 3   # schema marker for diagnostics; old versions may ignore it
+default_model = "deepseek-flash"
+# language      = "zh"   # ui/model language; empty = auto-detect from $LANG / $REASONIX_LANG
+
+[agent]
+# system_prompt = """..."""   # omit to use the built-in prompt for this version
+# system_prompt_file = "prompts/system.md"   # overrides system_prompt when set
+temperature       = 0.0
+# reasoning_language = "zh"   # visible reasoning language: auto|zh|en
+# auto_plan_classifier = "deepseek-flash"   # optional; only used for borderline tasks
+soft_compact_ratio  = 0.5   # notice only; keeps cache-first prefix intact
+compact_ratio       = 0.8   # try compacting when prompt reaches this fraction
+compact_force_ratio = 0.9   # force compacting at this high-water mark
+# keep                = ["errors"]   # compaction keep policy: errors, user_marked
+# recent_keep         = 2   # minimum recent messages kept verbatim
+cold_resume_prune   = true   # elide stale tool results when reopening a session past the provider cache window
+# planner_model = "deepseek-pro"   # optional: enable two-model collaboration
+# subagent_model = "deepseek-pro"   # optional default for runAs=subagent skills
+# subagent_models = { review = "deepseek-pro", security_review = "deepseek-pro" }   # per-skill overrides
+# subagent_effort = "high"   # optional default effort for subagents
+# subagent_efforts = { review = "max", task = "high" }   # per-tool/skill effort overrides
+# output_style = "explanatory"   # explanatory | learning | concise | custom; empty = default
+
+[tools]
+enabled = []   # empty = all built-in tools
+bash_timeout_seconds = 120   # foreground safety cap; set 0 for no tool-local cap
+
+[tools.background_jobs]
+stalled_warning_seconds = 900   # warn once per background job after this many quiet seconds; 0 disables
+
+[lsp]
+enabled = true   # language server tools; servers launch lazily when used
+# [lsp.servers.go]
+# command = "gopls"
+# args = []
+# extensions = [".go"]
+
+[skills]
+# paths = ["~/my-skills", "../shared/skills"]   # extra custom skill roots
+# excluded_paths = ["~/.agents/skills"]   # hide convention roots without deleting folders
+# max_depth = 3   # nested scan depth; set 1 for legacy root-only discovery
+# disabled_skills = ["review"]   # hide noisy or unwanted skills
+
+[permissions]
+# Per-call gating. mode = writer fallback when no rule matches: ask|allow|deny.
+# Readers always default to allow. Precedence: deny > ask > allow > fallback.
+# Rules are "Tool" or "Tool(specifier)"; e.g. Bash(go test:*), Edit(src/**).
+mode  = "ask"
+# deny = ["Bash(rm -rf*)", "Bash(git push*)"]   # hard-blocked in every mode
+allow = ["Edit", "Bash(cd \"D:\\novels\\道友你听我解释这是科技\" && python << 'PYEOF'\nwith open('正文/第38章-山里的日子没变.txt', 'r', encoding='utf-8') as f:\n    content = f.read()\n\n# Strip title line\ntext = content.strip()\nlines = text.split('\\n')\ntitle = lines[0]\nbody = '\\n'.join(lines[1:]).strip()\n\n# 1. Character count\nchars = len(body)\nprint(f'1. 正文字数: {chars} chars')\n\n# 2. Paragraph checks\nparagraphs = [p for p in body.split('\\n\\n') if p.strip()]\nmax_para_chars = 0\nmax_para_lines = 0\nlong_paras = []\nfor i, p in enumerate(paragraphs):\n    p_chars = len(p)\n    p_lines = len(p.split('\\n'))\n    if p_chars > max_para_chars:\n        max_para_chars = p_chars\n        max_para_lines = p_lines\n    if p_chars > 100:\n        long_paras.append((i, p_chars, p[:50]))\n        \nprint(f'2. 最长段: {max_para_chars} chars, {max_para_lines} 行')\nprint(f'   超过100字的段落: {len(long_paras)}')\nfor idx, size, preview in long_paras[:5]:\n    print(f'   段{idx}: {size}字 → \"{preview}...\"')\n\n# 3. Banned pattern checks\nimport re\nbanned = ['不是.+(?:而是|只是|是)', '感到', '命运的齿轮', '心猛地一沉', '眼神复杂']\nprint(f'\\n3. 禁用词检查:')\nfor pattern in banned:\n    if re.search(pattern, body):\n        print(f'   ⚠ 发现: \"{pattern}\"')\n\n# 4. Sentence count per paragraph\nover_sentence_count = 0\nfor p in paragraphs:\n    p_text = p.replace('\\n', '')\n    # Count句号、感叹号、问号、省略号\n    sentences = len(re.findall(r'[。！？…]', p_text))\n    if sentences > 3:\n        over_sentence_count += 1\n        if over_sentence_count <= 2:\n            print(f'   超过3句的段落: {sentences}句 → \"{p_text[:40]}...\"')\n\nprint(f'4. 超过3句的段落数: {over_sentence_count}')\n\n# 5. Dialogue check - is dialogue on separate lines?\ndialogue_issues = 0\nfor line in lines[1:]:\n    # Check if a line contains dialogue from two different speakers\n    if line.count('」') >= 2 and '「' in line:\n        # Check if they're different dialogue\n        matches = re.findall(r'「[^」]*」', line)\n        if len(matches) >= 2:\n            dialogue_issues += 1\n            print(f'5. 同一行多段对话: \"{line[:50]}...\"')\n            break\n\nif dialogue_issues == 0:\n    print('5. 对话分段: ✅')\n\n# 6. Check for \"不是...而是...\"\nnot_but = re.findall(r'不是.{0,10}而是', body)\nif not_but:\n    print(f'6. \"不是...而是...\"句式: ⚠ {len(not_but)}处')\nelse:\n    print('6. \"不是...而是...\"句式: ✅')\n\nprint(f'\\n总计段落数: {len(paragraphs)}')\nPYEOF)", "Bash(cd \"D:\\novels\\道友你听我解释这是科技\" && python << 'PYEOF'\nimport re, sys\nsys.stdout.reconfigure(encoding='utf-8')\n\nwith open('正文/第38章-山里的日子没变.txt', 'r', encoding='utf-8') as f:\n    content = f.read()\n\ntext = content.strip()\nlines = text.split('\\n')\nbody = '\\n'.join(lines[1:]).strip()\nchars = len(body)\nprint(f'正文字数: {chars}')\n\nparagraphs = [p for p in body.split('\\n\\n') if p.strip()]\nmax_c = max(len(p) for p in paragraphs)\nlong_ps = [(i, len(p)) for i, p in enumerate(paragraphs) if len(p) > 100]\nprint(f'段数: {len(paragraphs)}, 最长段: {max_c}字')\nif long_ps:\n    for i, s in long_ps:\n        print(f'  超100字段{i}: {s}字')\n\n# Check for banned patterns\nbanned_found = []\nfor p in paragraphs:\n    if re.search(r'不是.{0,15}而是', p):\n        banned_found.append('不是...而是...')\n    if '感到' in p:\n        banned_found.append('感到')\nif banned_found:\n    print(f'禁用词: {set(banned_found)}')\nelse:\n    print('禁用词: 无')\n\n# Check sentence count per paragraph\nover3 = sum(1 for p in paragraphs if len(re.findall(r'[。！？…]', p)) > 3)\nprint(f'超过3句的段落: {over3}')\n\n# Check dialogue\ndbl = sum(1 for p in paragraphs if '「' in p and p.count('」') >= 2)\nprint(f'含多段对话的段落: {dbl}')\n\n# Check for \"不是...而是...\" pattern\nmatches = re.findall(r'不是.{0,15}而是', body)\nif matches:\n    for m in matches:\n        print(f'  句式: {m}')\nprint('--- 自检完成 ---')\nPYEOF)"]
+# ask = ["Edit(src/**)"]   # force a prompt even if otherwise allowed
+
+[sandbox]
+# Confine tool blast radius. File-writers (write_file/edit_file/multi_edit/move_file)
+# may only write under workspace_root (empty = current dir) and allow_write extras.
+# bash = "enforce" (default) jails each command in an OS sandbox (macOS now;
+# graceful fallback elsewhere); "off" disables it. network allows egress.
+# workspace_root = ""            # default: current working directory
+# allow_write = ["/tmp"]          # extra dirs writers may also modify
+bash    = "enforce"
+network = true
+
+[statusline]
+# A custom status line: a command whose first stdout line replaces the built-in
+# data row. It receives {"model","contextUsed","contextWindow","cwd"} as JSON on stdin.
+# command = "my-statusline.sh"
+
+# External MCP servers. type: "stdio" (default, a subprocess) | "http" | "sse".
+# ${VAR} / ${VAR:-default} are expanded from the environment in command/args/env/url/headers.
+# [[plugins]]
+# name    = "example"
+# command = "reasonix-plugin-example"
+# [[plugins]]                                  # a remote server over Streamable HTTP
+# name    = "stripe"
+# type    = "http"
+# url     = "https://mcp.stripe.com"
+# headers = { Authorization = "Bearer ${STRIPE_KEY}" }
